@@ -1,6 +1,15 @@
 import { useState, FormEvent } from 'react';
 import { FamilyVault, Transaction, VaultMember, Language } from '../types';
-import { createFamilyVault, joinVaultByCode, saveUserProfile, UserProfile } from '../lib/vaultService';
+import {
+  createFamilyVault,
+  joinVaultByCode,
+  saveUserProfile,
+  UserProfile,
+  INITIAL_MEMBERS,
+  addVaultMember,
+  updateVaultMember,
+  deleteVaultMember
+} from '../lib/vaultService';
 import {
   Wallet,
   Users,
@@ -12,7 +21,10 @@ import {
   Building,
   ArrowUpRight,
   UserCheck,
-  X
+  X,
+  Edit2,
+  Trash2,
+  UserPlus
 } from 'lucide-react';
 
 interface VaultContributionsProps {
@@ -41,6 +53,13 @@ export default function VaultContributions({
   const [showJoinModal, setShowJoinModal] = useState(false);
   const [showContributionModal, setShowContributionModal] = useState(false);
 
+  // Manage Members Modal state
+  const [showMemberModal, setShowMemberModal] = useState(false);
+  const [editingMember, setEditingMember] = useState<VaultMember | null>(null);
+  const [memberFormName, setMemberFormName] = useState('');
+  const [memberFormLocation, setMemberFormLocation] = useState('');
+  const [memberFormRole, setMemberFormRole] = useState<'manager' | 'contributor'>('contributor');
+
   const [joinCode, setJoinCode] = useState('');
   const [joinName, setJoinName] = useState('');
   const [joinLocation, setJoinLocation] = useState('');
@@ -52,6 +71,8 @@ export default function VaultContributions({
   const [contribAmount, setContribAmount] = useState('');
   const [contribSender, setContribSender] = useState(currentProfile.name);
   const [contribNotes, setContribNotes] = useState('');
+
+  const memberList = members.length > 0 ? members : INITIAL_MEMBERS;
 
   const totalContributions = transactions
     .filter((t) => t.type === 'contribution')
@@ -137,8 +158,61 @@ export default function VaultContributions({
     setShowContributionModal(false);
   };
 
+  // Member management handlers
+  const handleOpenAddMember = () => {
+    setEditingMember(null);
+    setMemberFormName('');
+    setMemberFormLocation('');
+    setMemberFormRole('contributor');
+    setShowMemberModal(true);
+  };
+
+  const handleOpenEditMember = (m: VaultMember) => {
+    setEditingMember(m);
+    setMemberFormName(m.name);
+    setMemberFormLocation(m.location);
+    setMemberFormRole(m.role);
+    setShowMemberModal(true);
+  };
+
+  const handleSaveMember = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!memberFormName.trim()) {
+      alert(lang === 'hi' ? 'कृपया भाई/सदस्य का नाम दर्ज करें' : 'Please enter member name.');
+      return;
+    }
+
+    const vId = vault?.id || 'sharma-family-vault-default';
+
+    if (editingMember) {
+      await updateVaultMember(editingMember.id, {
+        name: memberFormName.trim(),
+        location: memberFormLocation.trim() || 'City Brother',
+        role: memberFormRole
+      });
+    } else {
+      await addVaultMember(
+        vId,
+        memberFormName.trim(),
+        memberFormLocation.trim() || 'City Brother',
+        memberFormRole
+      );
+    }
+
+    setShowMemberModal(false);
+  };
+
+  const handleDeleteMember = async (memberId: string, memberName: string) => {
+    if (confirm(lang === 'hi'
+      ? `क्या आप वाकई "${memberName}" को फैमिली वॉल्ट से हटाना चाहते हैं?`
+      : `Are you sure you want to remove "${memberName}" from the Family Vault?`)) {
+      await deleteVaultMember(memberId);
+    }
+  };
+
   return (
     <div className="space-y-4 max-w-xl mx-auto" id="vault-contributions-container">
+      {/* Top Vault Banner */}
       <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-5 text-white shadow-md relative overflow-hidden">
         <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-2xl pointer-events-none"></div>
 
@@ -208,6 +282,7 @@ export default function VaultContributions({
         )}
       </div>
 
+      {/* Cash Balance Breakdown */}
       <div className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm space-y-4">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2">
@@ -278,6 +353,118 @@ export default function VaultContributions({
         </div>
       </div>
 
+      {/* MANAGE MEMBERS / EDIT BROTHERS SECTION */}
+      <div className="rounded-3xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-sm space-y-4" id="manage-members-section">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
+              <Users size={18} className="text-blue-600" />
+              <span>{lang === 'hi' ? 'भाइयों की सूची का प्रबंधन (Manage Members)' : 'Manage Members / Edit Brothers'}</span>
+            </h3>
+            <p className="text-[11px] text-slate-500 font-medium">
+              {lang === 'hi' ? 'भाई जोड़ें, नाम या स्थान बदलें' : 'Add brothers, update profiles or locations'}
+            </p>
+          </div>
+
+          <button
+            onClick={handleOpenAddMember}
+            className="cursor-pointer bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-xl font-extrabold text-xs flex items-center gap-1.5 transition-all shadow-sm active:scale-95 shrink-0"
+          >
+            <UserPlus size={15} />
+            <span>{lang === 'hi' ? '+ भाई जोड़ें' : '+ Add Brother'}</span>
+          </button>
+        </div>
+
+        {/* Members Cards List */}
+        <div className="space-y-2.5">
+          {memberList.map((m) => {
+            const isCurrent = currentProfile.name === m.name;
+            return (
+              <div
+                key={m.id}
+                className={`p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
+                  isCurrent
+                    ? 'bg-blue-50/70 border-blue-300 ring-1 ring-blue-400/30'
+                    : 'bg-slate-50/90 border-slate-200/80 hover:bg-slate-100/80'
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className={`w-10 h-10 rounded-2xl flex items-center justify-center font-black text-sm shrink-0 shadow-xs ${
+                    m.role === 'manager'
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-emerald-600 text-white'
+                  }`}>
+                    {m.name.charAt(0)}
+                  </div>
+
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="text-xs font-black text-slate-900 tracking-tight">{m.name}</p>
+                      {isCurrent && (
+                        <span className="text-[9px] font-extrabold bg-blue-600 text-white px-2 py-0.2 rounded-full">
+                          Active Profile
+                        </span>
+                      )}
+                      <span className={`text-[9px] font-extrabold px-2 py-0.2 rounded-full border ${
+                        m.role === 'manager'
+                          ? 'bg-blue-100 text-blue-800 border-blue-200'
+                          : 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                      }`}>
+                        {m.role === 'manager' ? (lang === 'hi' ? 'प्रबंधक (Gaon)' : 'Manager') : (lang === 'hi' ? 'शहर का भाई' : 'Contributor')}
+                      </span>
+                    </div>
+
+                    <p className="text-[11px] text-slate-500 font-semibold truncate mt-0.5">
+                      📍 {m.location}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Member Action Controls */}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {!isCurrent && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const p: UserProfile = {
+                          name: m.name,
+                          location: m.location,
+                          role: m.role,
+                        };
+                        saveUserProfile(p);
+                        onProfileChange(p);
+                      }}
+                      className="cursor-pointer bg-white hover:bg-blue-50 text-blue-700 border border-slate-200 hover:border-blue-300 px-2.5 py-1 rounded-xl text-[11px] font-bold transition-all"
+                    >
+                      {lang === 'hi' ? 'चुनें' : 'Select'}
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEditMember(m)}
+                    className="cursor-pointer p-1.5 rounded-xl bg-white hover:bg-slate-200 text-slate-700 border border-slate-200 transition-all"
+                    title={lang === 'hi' ? 'एडिट करें (Edit)' : 'Edit Member'}
+                  >
+                    <Edit2 size={14} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteMember(m.id, m.name)}
+                    className="cursor-pointer p-1.5 rounded-xl bg-white hover:bg-rose-100 text-rose-600 border border-slate-200 hover:border-rose-300 transition-all"
+                    title={lang === 'hi' ? 'हटाएं (Delete)' : 'Delete Member'}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Contribution Breakdown by Brother */}
       <div className="rounded-3xl border border-slate-200/90 bg-white p-4 shadow-sm space-y-3">
         <div className="flex items-center justify-between border-b border-slate-100 pb-2">
           <h4 className="text-xs font-black text-slate-800 flex items-center gap-2">
@@ -320,6 +507,7 @@ export default function VaultContributions({
         )}
       </div>
 
+      {/* Active Profile Selection */}
       <div className="rounded-3xl border border-slate-200/90 bg-white p-4 shadow-sm space-y-3">
         <div className="flex items-center justify-between">
           <span className="text-xs font-black text-slate-800 flex items-center gap-2">
@@ -329,23 +517,17 @@ export default function VaultContributions({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {[
-            { name: 'Ramesh Kumar', location: 'Gaon (Managing Household)', role: 'manager' },
-            { name: 'Suresh Sharma', location: 'Mumbai (City Brother)', role: 'contributor' },
-            { name: 'Amit Sharma', location: 'Delhi (City Brother)', role: 'contributor' },
-            { name: 'Rahul Sharma', location: 'Bangalore (City Brother)', role: 'contributor' },
-            { name: 'Pankaj Sharma', location: 'Dubai (NRI Brother)', role: 'contributor' },
-          ].map((prof) => {
-            const isCurrent = currentProfile.name === prof.name;
+          {memberList.map((m) => {
+            const isCurrent = currentProfile.name === m.name;
             return (
               <button
-                key={prof.name}
+                key={m.id}
                 type="button"
                 onClick={() => {
                   const p: UserProfile = {
-                    name: prof.name,
-                    location: prof.location,
-                    role: prof.role as any,
+                    name: m.name,
+                    location: m.location,
+                    role: m.role,
                   };
                   saveUserProfile(p);
                   onProfileChange(p);
@@ -357,9 +539,9 @@ export default function VaultContributions({
                 }`}
               >
                 <div>
-                  <p className="text-xs font-black">{prof.name}</p>
+                  <p className="text-xs font-black">{m.name}</p>
                   <p className={`text-[10px] ${isCurrent ? 'text-blue-100' : 'text-slate-500'}`}>
-                    {prof.location}
+                    {m.location}
                   </p>
                 </div>
                 {isCurrent && <Check size={16} className="text-white shrink-0" />}
@@ -369,6 +551,101 @@ export default function VaultContributions({
         </div>
       </div>
 
+      {/* MODAL: ADD / EDIT BROHER PROFILE */}
+      {showMemberModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
+          <div className="bg-white rounded-3xl p-5 max-w-md w-full shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                <Users size={18} className="text-blue-600" />
+                <span>
+                  {editingMember
+                    ? (lang === 'hi' ? 'भाई की प्रोफ़ाइल बदलें (Edit Profile)' : 'Edit Brother Profile')
+                    : (lang === 'hi' ? 'नया भाई/सदस्य जोड़ें (Add Brother)' : 'Add New Brother')}
+                </span>
+              </h3>
+              <button
+                onClick={() => setShowMemberModal(false)}
+                className="text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveMember} className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  {lang === 'hi' ? 'भाई/सदस्य का नाम *' : 'Brother / Member Name *'}
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={memberFormName}
+                  onChange={(e) => setMemberFormName(e.target.value)}
+                  placeholder={lang === 'hi' ? 'जैसे: विकास शर्मा' : 'e.g. Vikas Sharma'}
+                  className="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  {lang === 'hi' ? 'स्थान व विवरण (Location / Details) *' : 'Location & Role Details *'}
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={memberFormLocation}
+                  onChange={(e) => setMemberFormLocation(e.target.value)}
+                  placeholder={lang === 'hi' ? 'जैसे: पुणे (City Brother) या गाँव (Manager)' : 'e.g. Pune (City Brother) or Gaon (Local Manager)'}
+                  className="w-full p-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-blue-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  {lang === 'hi' ? 'रोल / जिम्मेदारी' : 'Vault Role'}
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMemberFormRole('contributor')}
+                    className={`cursor-pointer p-2.5 rounded-xl text-xs font-extrabold border transition-all ${
+                      memberFormRole === 'contributor'
+                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        : 'bg-slate-50 border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    {lang === 'hi' ? 'शहर का भाई (Contributor)' : 'City Contributor'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setMemberFormRole('manager')}
+                    className={`cursor-pointer p-2.5 rounded-xl text-xs font-extrabold border transition-all ${
+                      memberFormRole === 'manager'
+                        ? 'bg-blue-600 text-white border-blue-600'
+                        : 'bg-slate-50 border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    {lang === 'hi' ? 'गाँव प्रबंधक (Manager)' : 'Gaon Manager'}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full cursor-pointer bg-blue-600 hover:bg-blue-700 text-white font-black text-xs py-3.5 rounded-2xl transition-all shadow-md active:scale-95 mt-2"
+              >
+                {editingMember
+                  ? (lang === 'hi' ? 'प्रोफ़ाइल सहेजें (Update)' : 'Update Brother Profile')
+                  : (lang === 'hi' ? 'भाई जोड़ें (Save)' : 'Save Brother Profile')}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Switch / Join Vault Modal */}
       {showJoinModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
           <div className="bg-white rounded-3xl p-5 max-w-md w-full shadow-2xl border border-slate-200 space-y-4">
@@ -379,7 +656,7 @@ export default function VaultContributions({
               </h3>
               <button
                 onClick={() => setShowJoinModal(false)}
-                className="text-slate-400 hover:text-slate-700 p-1"
+                className="text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
               >
                 <X size={18} />
               </button>
@@ -459,6 +736,7 @@ export default function VaultContributions({
         </div>
       )}
 
+      {/* Log Contribution Modal */}
       {showContributionModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
           <div className="bg-white rounded-3xl p-5 max-w-md w-full shadow-2xl border border-slate-200 space-y-4">
@@ -469,7 +747,7 @@ export default function VaultContributions({
               </h3>
               <button
                 onClick={() => setShowContributionModal(false)}
-                className="text-slate-400 hover:text-slate-700 p-1"
+                className="text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
               >
                 <X size={18} />
               </button>

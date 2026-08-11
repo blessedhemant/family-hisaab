@@ -4,6 +4,7 @@ import {
   setDoc,
   getDoc,
   getDocs,
+  deleteDoc,
   query,
   where,
   orderBy,
@@ -352,3 +353,50 @@ export async function saveTransaction(tx: Omit<Transaction, "id" | "timestamp" |
 
   return fullTx;
 }
+
+// Add a new Vault Member / Brother
+export async function addVaultMember(
+  vaultId: string,
+  name: string,
+  location: string,
+  role: 'manager' | 'contributor' = 'contributor'
+): Promise<VaultMember> {
+  const memId = "mem-" + Date.now() + "-" + Math.random().toString(36).substring(2, 6);
+  const newMember: VaultMember = {
+    id: memId,
+    vaultId,
+    name: name.trim(),
+    role,
+    location: location.trim() || "City Brother"
+  };
+
+  try {
+    await setDoc(doc(db, "members", memId), newMember);
+  } catch (e) {
+    console.warn("Saved member offline:", e);
+  }
+
+  return newMember;
+}
+
+// Update existing Vault Member / Brother
+export async function updateVaultMember(
+  memberId: string,
+  updates: Partial<VaultMember>
+): Promise<void> {
+  try {
+    await setDoc(doc(db, "members", memberId), updates, { merge: true });
+  } catch (e) {
+    console.warn("Updated member offline:", e);
+  }
+}
+
+// Delete Vault Member / Brother
+export async function deleteVaultMember(memberId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, "members", memberId));
+  } catch (e) {
+    console.warn("Deleted member offline:", e);
+  }
+}
+
