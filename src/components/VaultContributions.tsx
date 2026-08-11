@@ -24,7 +24,8 @@ import {
   X,
   Edit2,
   Trash2,
-  UserPlus
+  UserPlus,
+  Lock
 } from 'lucide-react';
 
 interface VaultContributionsProps {
@@ -35,6 +36,7 @@ interface VaultContributionsProps {
   onProfileChange: (p: UserProfile) => void;
   onAddTransaction: (tx: Omit<Transaction, 'id' | 'timestamp' | 'syncStatus'>) => void;
   onVaultSwitched: () => void;
+  onLockVault?: () => void;
   lang: Language;
 }
 
@@ -46,6 +48,7 @@ export default function VaultContributions({
   onProfileChange,
   onAddTransaction,
   onVaultSwitched,
+  onLockVault,
   lang,
 }: VaultContributionsProps) {
   const [copiedCode, setCopiedCode] = useState(false);
@@ -229,13 +232,26 @@ export default function VaultContributions({
             </p>
           </div>
 
-          <button
-            onClick={() => setShowJoinModal(true)}
-            className="cursor-pointer bg-white/10 hover:bg-white/20 text-white p-2.5 rounded-2xl transition-all border border-white/10 flex items-center gap-1.5 text-xs font-bold shrink-0"
-          >
-            <Users size={16} />
-            <span>Switch / Join</span>
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {onLockVault && (
+              <button
+                onClick={onLockVault}
+                className="cursor-pointer bg-rose-600/30 hover:bg-rose-600/50 text-rose-200 border border-rose-500/30 p-2.5 rounded-2xl transition-all flex items-center gap-1.5 text-xs font-bold"
+                title={lang === 'hi' ? 'वॉल्ट लॉक करें (Lock Vault)' : 'Lock Vault / Logout'}
+              >
+                <Lock size={15} className="text-rose-400" />
+                <span>{lang === 'hi' ? 'लॉक करें' : 'Lock'}</span>
+              </button>
+            )}
+
+            <button
+              onClick={() => setShowJoinModal(true)}
+              className="cursor-pointer bg-white/10 hover:bg-white/20 text-white p-2.5 rounded-2xl transition-all border border-white/10 flex items-center gap-1.5 text-xs font-bold"
+            >
+              <Users size={16} />
+              <span>Switch / Join</span>
+            </button>
+          </div>
         </div>
 
         <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between gap-2 relative z-10">

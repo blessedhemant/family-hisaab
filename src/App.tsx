@@ -1,52 +1,49 @@
 import { useState, useEffect } from 'react';
 import { Transaction, FamilyVault, VaultMember, Language } from './types';
 import {
-  initializeDefaultVault,
-  getSavedVaultId,
   getSavedUserProfile,
   subscribeToVault,
   subscribeToTransactions,
   subscribeToMembers,
   saveTransaction,
   UserProfile,
-  DEFAULT_VAULT
+  getAuthenticatedVaultId,
+  clearAuthenticatedSession
 } from './lib/vaultService';
 
 import TransactionForm from './components/TransactionForm';
 import Dashboard from './components/Dashboard';
 import VaultContributions from './components/VaultContributions';
 import SyncStatus from './components/SyncStatus';
+import PinLockScreen from './components/PinLockScreen';
 
 import {
   PlusCircle,
   ListFilter,
   Users,
   CloudCheck,
-  Wifi,
   WifiOff,
   Globe,
-  Home,
-  ShieldCheck,
-  UserCheck
+  Lock
 } from 'lucide-react';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<'form' | 'dashboard' | 'vault' | 'sync'>('form');
-  const [lang, setLang] = useState<Language>('hi'); // Default Hindi for Gaon accessibility
+  const [lang, setLang] = useState<Language>('hi'); // Default Hindi for accessibility
   const [isOnline, setIsOnline] = useState<boolean>(navigator.onLine);
 
-  // Firestore Real-Time State
-  const [vaultId, setVaultId] = useState<string>(getSavedVaultId());
-  const [vault, setVault] = useState<FamilyVault | null>(DEFAULT_VAULT);
+  // Mandatory Authentication State (Session remembered in localStorage)
+  const [authenticatedVaultId, setAuthenticatedVaultId] = useState<string | null>(getAuthenticatedVaultId());
+  const isAuthenticated = Boolean(authenticatedVaultId);
+
+  // Real-Time Vault State (Strictly isolated - strictly empty until authenticated)
+  const [vault, setVault] = useState<FamilyVault | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [members, setMembers] = useState<VaultMember[]>([]);
   const [userProfile, setUserProfile] = useState<UserProfile>(getSavedUserProfile());
 
-  // Initialize Default Vault on Mount
+  // Listen to Online/Offline status
   useEffect(() => {
-    initializeDefaultVault();
-
-    // Listen to online status
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
 
@@ -59,17 +56,24 @@ export default function App() {
     };
   }, []);
 
-  // Subscribe to Realtime Firestore updates whenever vaultId changes
+  // Subscribe to Realtime Firestore updates ONLY when authenticated with valid Vault PIN
   useEffect(() => {
-    const unsubVault = subscribeToVault(vaultId, (v) => {
+    if (!isAuthenticated || !authenticatedVaultId) {
+      setVault(null);
+      setTransactions([]);
+      setMembers([]);
+      return;
+    }
+
+    const unsubVault = subscribeToVault(authenticatedVaultId, (v) => {
       if (v) setVault(v);
     });
 
-    const unsubTxs = subscribeToTransactions(vaultId, (list) => {
+    const unsubTxs = subscribeToTransactions(authenticatedVaultId, (list) => {
       setTransactions(list);
     });
 
-    const unsubMembers = subscribeToMembers(vaultId, (memList) => {
+    const unsubMembers = subscribeToMembers(authenticatedVaultId, (memList) => {
       setMembers(memList);
     });
 
@@ -78,20 +82,48 @@ export default function App() {
       unsubTxs();
       unsubMembers();
     };
-  }, [vaultId]);
+  }, [isAuthenticated, authenticatedVaultId]);
+
+  // Handle PIN verification success
+  const handleAuthenticated = (v: FamilyVault) => {
+    setAuthenticatedVaultId(v.id);
+    setVault(v);
+  };
+
+  // Handle Lock Vault / Logout
+  const handleLockVault = () => {
+    clearAuthenticatedSession();
+    setAuthenticatedVaultId(null);
+    setVault(null);
+    setTransactions([]);
+    setMembers([]);
+  };
 
   // Handle adding new Transaction
   const handleAddTransaction = async (txData: Omit<Transaction, 'id' | 'timestamp' | 'syncStatus'>) => {
+    if (!authenticatedVaultId) return;
     const newTx = await saveTransaction(txData);
-    // Optimistic state update in case listener has a tiny delay offline
     setTransactions((prev) => [newTx, ...prev]);
   };
 
-  // Handle Vault Switched
+  // Handle Vault Switched inside Vault Contributions
   const handleVaultSwitched = () => {
-    const newId = getSavedVaultId();
-    setVaultId(newId);
+    const newId = getAuthenticatedVaultId();
+    if (newId) {
+      setAuthenticatedVaultId(newId);
+    }
   };
+
+  // STRICT MANDATORY STEP: If not authenticated, show ONLY the PIN Lock Screen!
+  if (!isAuthenticated || !authenticatedVaultId) {
+    return (
+      <PinLockScreen
+        onAuthenticated={handleAuthenticated}
+        lang={lang}
+        onToggleLang={() => setLang(lang === 'hi' ? 'en' : 'hi')}
+      />
+    );
+  }
 
   const pendingCount = transactions.filter((t) => t.syncStatus === 'pending').length;
 
@@ -101,7 +133,7 @@ export default function App() {
       <header className="sticky top-0 z-40 bg-slate-900 text-white shadow-md border-b border-slate-800">
         <div className="max-w-xl mx-auto px-4 py-3 flex items-center justify-between">
           
-          {/* Logo & Vault Badge */}
+          {/* Logo & Vault Name */}
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-blue-600 to-emerald-500 flex items-center justify-center font-black text-white text-lg shadow-sm">
               🏠
@@ -114,13 +146,23 @@ export default function App() {
                 </span>
               </h1>
               <p className="text-[10px] text-slate-400 font-medium truncate max-w-[170px]">
-                {vault?.name || 'Sharma Family Vault'}
+                {vault?.name || 'Family Vault'}
               </p>
             </div>
           </div>
 
           {/* Right Header Actions */}
           <div className="flex items-center gap-2">
+            {/* Lock Vault Button */}
+            <button
+              onClick={handleLockVault}
+              className="cursor-pointer bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 px-2.5 py-1 rounded-xl text-xs font-black flex items-center gap-1 transition-all active:scale-95"
+              title={lang === 'hi' ? 'वॉल्ट लॉक करें (Lock Vault)' : 'Lock Vault'}
+            >
+              <Lock size={12} className="text-rose-400" />
+              <span>{lang === 'hi' ? 'लॉक' : 'Lock'}</span>
+            </button>
+
             {/* Language Toggle Button */}
             <button
               onClick={() => setLang(lang === 'hi' ? 'en' : 'hi')}
@@ -152,7 +194,7 @@ export default function App() {
         {activeTab === 'form' && (
           <TransactionForm
             onAddTransaction={handleAddTransaction}
-            vaultId={vaultId}
+            vaultId={authenticatedVaultId}
             currentUserName={userProfile.name}
             userLocation={userProfile.location}
             lang={lang}
@@ -178,6 +220,7 @@ export default function App() {
             onProfileChange={(p) => setUserProfile(p)}
             onAddTransaction={handleAddTransaction}
             onVaultSwitched={handleVaultSwitched}
+            onLockVault={handleLockVault}
             lang={lang}
           />
         )}
@@ -194,7 +237,7 @@ export default function App() {
         )}
       </main>
 
-      {/* Floating Bottom Navigation Bar (Mobile-first) */}
+      {/* Floating Bottom Navigation Bar */}
       <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/80 shadow-2xl">
         <div className="max-w-xl mx-auto grid grid-cols-4 px-2 py-2">
           

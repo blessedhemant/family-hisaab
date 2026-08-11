@@ -16,6 +16,8 @@ import { FamilyVault, Transaction, VaultMember, ExpenseCategory } from "../types
 
 const LOCAL_VAULT_KEY = "family_hisaab_current_vault_id";
 const LOCAL_USER_KEY = "family_hisaab_current_user_profile";
+const LOCAL_AUTH_PIN_KEY = "family_hisaab_authenticated_pin";
+const LOCAL_AUTH_VAULT_KEY = "family_hisaab_authenticated_vault_id";
 
 export interface UserProfile {
   name: string;
@@ -37,6 +39,44 @@ export const DEFAULT_VAULT: FamilyVault = {
   createdAt: Date.now() - 30 * 24 * 60 * 60 * 1000,
   createdBy: "Ramesh Kumar"
 };
+
+// Authentication session helpers
+export function getAuthenticatedVaultId(): string | null {
+  try {
+    return localStorage.getItem(LOCAL_AUTH_VAULT_KEY);
+  } catch (e) {
+    console.error(e);
+    return null;
+  }
+}
+
+export function getAuthenticatedVaultPin(): string | null {
+  try {
+    return localStorage.getItem(LOCAL_AUTH_PIN_KEY);
+  } catch (e) {
+    console.error(e);
+    return null;
+  }
+}
+
+export function saveAuthenticatedSession(pin: string, vaultId: string): void {
+  try {
+    localStorage.setItem(LOCAL_AUTH_PIN_KEY, pin);
+    localStorage.setItem(LOCAL_AUTH_VAULT_KEY, vaultId);
+    localStorage.setItem(LOCAL_VAULT_KEY, vaultId);
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+export function clearAuthenticatedSession(): void {
+  try {
+    localStorage.removeItem(LOCAL_AUTH_PIN_KEY);
+    localStorage.removeItem(LOCAL_AUTH_VAULT_KEY);
+  } catch (e) {
+    console.error(e);
+  }
+}
 
 export const INITIAL_MEMBERS: VaultMember[] = [
   { id: "mem-1", vaultId: DEFAULT_VAULT.id, name: "Ramesh Kumar", role: "manager", location: "Gaon (Local Manager)" },
@@ -196,6 +236,68 @@ export async function initializeDefaultVault(): Promise<void> {
 // Generate random 6-digit join code
 export function generateJoinCode(): string {
   return Math.floor(100000 + Math.random() * 900000).toString();
+}
+
+// Verify 6-digit PIN & authenticate
+export async function verifyAndAuthenticatePin(pin: string): Promise<FamilyVault | null> {
+  const cleanPin = pin.trim();
+  if (!cleanPin || cleanPin.length !== 6) return null;
+
+  try {
+    const q = query(collection(db, "vaults"), where("joinCode", "==", cleanPin));
+    const snap = await getDocs(q);
+    if (!snap.empty) {
+      const vaultDoc = snap.docs[0];
+      const vault = vaultDoc.data() as FamilyVault;
+      saveAuthenticatedSession(cleanPin, vault.id);
+      return vault;
+    }
+  } catch (err) {
+    console.error("Error verifying PIN in Firestore:", err);
+  }
+
+  // Fallback / default check for 884920 or 517207
+  if (cleanPin === DEFAULT_VAULT.joinCode || cleanPin === "517207") {
+    await initializeDefaultVault();
+    saveAuthenticatedSession(cleanPin, DEFAULT_VAULT.id);
+    return DEFAULT_VAULT;
+  }
+
+  return null;
+}
+
+// Create new Family Vault with a custom or generated 6-digit PIN
+export async function createVaultWithCustomPin(name: string, managerName: string, customPin?: string): Promise<FamilyVault> {
+  const cleanPin = (customPin && customPin.trim().length === 6) ? customPin.trim() : generateJoinCode();
+  const vaultId = "vault-" + Date.now() + "-" + Math.random().toString(36).substring(2, 7);
+
+  const newVault: FamilyVault = {
+    id: vaultId,
+    name: name.trim() || "Family Joint Ledger",
+    joinCode: cleanPin,
+    managerName: managerName.trim() || "Managing Brother",
+    createdAt: Date.now(),
+    createdBy: managerName.trim() || "Managing Brother"
+  };
+
+  try {
+    await setDoc(doc(db, "vaults", vaultId), newVault);
+    
+    // Add first member (manager)
+    const memId = "mem-" + Date.now();
+    await setDoc(doc(db, "members", memId), {
+      id: memId,
+      vaultId,
+      name: managerName.trim() || "Manager",
+      role: "manager",
+      location: "Gaon (Managing Household)"
+    });
+  } catch (e) {
+    console.warn("Saved new vault offline:", e);
+  }
+
+  saveAuthenticatedSession(cleanPin, vaultId);
+  return newVault;
 }
 
 // Create new Family Vault
