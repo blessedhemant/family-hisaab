@@ -1,0 +1,6 @@
+{
+  "name": "Family Hisaab",
+  "description": "Mobile-First Joint Family Expense Tracker with Firestore Real-Time Sync & Offline Support",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

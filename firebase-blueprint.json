@@ -1,0 +1,52 @@
+{
+  "entities": {
+    "vaults": {
+      "title": "Family Vault",
+      "description": "Family vault ledgers containing members, joint balances, and join code.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "joinCode": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "managerName": { "type": "string" }
+      },
+      "required": ["id", "name", "joinCode", "createdBy", "createdAt"]
+    },
+    "transactions": {
+      "title": "Family Transactions & Contributions",
+      "description": "Daily family expenses and funds sent by brothers.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "vaultId": { "type": "string" },
+        "type": { "type": "string" },
+        "amount": { "type": "number" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "notes": { "type": "string" },
+        "addedBy": { "type": "string" },
+        "date": { "type": "string" },
+        "time": { "type": "string" },
+        "timestamp": { "type": "number" },
+        "expenseType": { "type": "string" }
+      },
+      "required": ["id", "vaultId", "type", "amount", "category", "timestamp"]
+    },
+    "members": {
+      "title": "Vault Members",
+      "description": "Members belonging to a family vault.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "vaultId": { "type": "string" },
+        "name": { "type": "string" },
+        "role": { "type": "string" },
+        "city": { "type": "string" },
+        "joinedAt": { "type": "number" }
+      },
+      "required": ["id", "vaultId", "name"]
+    }
+  }
+}
