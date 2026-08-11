@@ -3,7 +3,8 @@ import { Transaction, FamilyVault, Language } from '../types';
 import { exportTransactionsToCSV, printMonthlyAuditSummary } from '../lib/exportUtils';
 import {
   getGFormConfig,
-  saveGFormConfig
+  saveGFormConfig,
+  GOOGLE_APPS_SCRIPT_CODE
 } from '../lib/gformSync';
 import {
   FileSpreadsheet,
@@ -17,7 +18,12 @@ import {
   CheckCircle2,
   FileCode,
   Sparkles,
-  Settings
+  Settings,
+  Copy,
+  Check,
+  Code2,
+  Zap,
+  Globe
 } from 'lucide-react';
 
 interface SyncStatusProps {
@@ -40,6 +46,7 @@ export default function SyncStatus({
   const [gformConfig, setGformConfig] = useState(getGFormConfig());
   const [showFormSettings, setShowFormSettings] = useState(false);
   const [saveNotice, setSaveNotice] = useState(false);
+  const [copiedScript, setCopiedScript] = useState(false);
 
   const activeVault = vault || {
     id: 'sharma-family-vault',
@@ -72,6 +79,12 @@ export default function SyncStatus({
     saveGFormConfig(gformConfig);
     setSaveNotice(true);
     setTimeout(() => setSaveNotice(false), 2500);
+  };
+
+  const handleCopyScript = () => {
+    navigator.clipboard.writeText(GOOGLE_APPS_SCRIPT_CODE);
+    setCopiedScript(true);
+    setTimeout(() => setCopiedScript(false), 2000);
   };
 
   const handleJsonExport = () => {
@@ -107,6 +120,7 @@ export default function SyncStatus({
 
   return (
     <div className="space-y-4 max-w-xl mx-auto" id="sync-export-container">
+      {/* Online Status Header */}
       <div className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -139,6 +153,7 @@ export default function SyncStatus({
         </div>
       </div>
 
+      {/* Live Google Sheet Banner */}
       <div className="rounded-3xl bg-gradient-to-br from-emerald-600 via-teal-700 to-slate-900 p-5 text-white shadow-md relative overflow-hidden">
         <div className="flex items-start justify-between relative z-10">
           <div>
@@ -150,7 +165,9 @@ export default function SyncStatus({
               Family Live Google Sheet
             </h3>
             <p className="text-[11px] text-emerald-100/90 leading-snug mt-1">
-              View live family budget entries and income records updated directly in Google Sheets.
+              {lang === 'hi'
+                ? 'अपने परिवार के सभी खर्च और बैलेंस को रीयल-टाइम गूगल शीट में देखें।'
+                : 'View live family budget entries and income records updated directly in Google Sheets.'}
             </p>
           </div>
         </div>
@@ -167,6 +184,138 @@ export default function SyncStatus({
         </div>
       </div>
 
+      {/* Real-time Google Sheet Apps Script Integration Section */}
+      <div className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="flex items-center gap-2">
+            <Zap size={18} className="text-emerald-600" />
+            <div>
+              <h3 className="text-xs font-black uppercase tracking-wider text-slate-900">
+                {lang === 'hi' ? 'गूगल शीट ऑटो-सिंक (Real-Time Background Sync)' : 'Google Sheet Real-Time Sync'}
+              </h3>
+              <p className="text-[10px] text-slate-500">
+                {lang === 'hi' ? 'हर नए खर्च पर गूगल शीट में ऑटोमैटिक रीयल-टाइम डेटा भेजें' : 'Automatically pushes every new transaction payload to your Google Sheet'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            onClick={() => setShowFormSettings(!showFormSettings)}
+            className="cursor-pointer text-xs font-bold text-blue-600 hover:text-blue-700 bg-blue-50 px-3 py-1.5 rounded-xl border border-blue-200/60"
+          >
+            {showFormSettings ? 'Hide Config' : 'Configure URL'}
+          </button>
+        </div>
+
+        {/* Configuration Form */}
+        {showFormSettings && (
+          <form onSubmit={handleSaveGFormSettings} className="space-y-3 pt-1">
+            <div className="bg-emerald-50/60 border border-emerald-200/80 p-3 rounded-2xl space-y-2">
+              <label className="block text-xs font-extrabold text-emerald-900">
+                1. Google Web App URL (doPost Endpoint) *
+              </label>
+              <input
+                type="url"
+                required
+                value={gformConfig.webAppUrl}
+                onChange={(e) => setGformConfig({ ...gformConfig, webAppUrl: e.target.value })}
+                placeholder="https://script.google.com/macros/s/.../exec"
+                className="w-full p-2.5 rounded-xl border border-emerald-300 bg-white text-xs font-mono focus:ring-2 focus:ring-emerald-500 outline-none text-slate-900"
+              />
+              <p className="text-[10px] text-emerald-700">
+                {lang === 'hi'
+                  ? 'गूगल ऐप्स स्क्रिप्ट का वेब ऐप यूआरएल यहाँ पेस्ट करें (नीचे दिए गए ३ स्टेप्स देखें)'
+                  : 'Paste your deployed Google Apps Script Web App URL here'}
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                2. Family Live Google Sheet View URL (Optional):
+              </label>
+              <input
+                type="url"
+                value={gformConfig.trusteeSheetUrl}
+                onChange={(e) => setGformConfig({ ...gformConfig, trusteeSheetUrl: e.target.value })}
+                placeholder="https://docs.google.com/spreadsheets/d/.../edit"
+                className="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-mono focus:ring-2 focus:ring-blue-500 outline-none text-slate-800"
+              />
+            </div>
+
+            {saveNotice && (
+              <p className="text-xs font-bold text-emerald-600 flex items-center gap-1">
+                <CheckCircle2 size={14} /> {lang === 'hi' ? 'सेटिंग्स सफलतापूर्वक सेव हो गईं!' : 'Saved Settings Successfully!'}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              className="w-full cursor-pointer bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs py-3 rounded-xl transition-all shadow-sm"
+            >
+              {lang === 'hi' ? 'सेटिंग्स सेव करें (Save Configuration)' : 'Save Web App Configuration'}
+            </button>
+          </form>
+        )}
+
+        {/* Step-by-Step Setup Guide in Hindi */}
+        <div className="bg-slate-900 text-white p-4 rounded-2xl space-y-3">
+          <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+            <span className="text-xs font-black text-amber-400 flex items-center gap-1.5">
+              <Globe size={14} />
+              <span>{lang === 'hi' ? '३-चरणों में गूगल शीट ऑटो-सिंक सेटअप करें:' : '3-Step Google Sheet Auto-Sync Setup Guide:'}</span>
+            </span>
+            
+            <button
+              onClick={handleCopyScript}
+              className="cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 transition-all"
+            >
+              {copiedScript ? <Check size={12} /> : <Copy size={12} />}
+              <span>{copiedScript ? 'Copied!' : 'Copy Code.gs'}</span>
+            </button>
+          </div>
+
+          <div className="space-y-2 text-[11px] leading-relaxed text-slate-300">
+            <div className="flex items-start gap-2">
+              <span className="w-5 h-5 rounded-full bg-blue-600 text-white font-black text-[10px] flex items-center justify-center shrink-0 mt-0.5">
+                १
+              </span>
+              <p>
+                <strong>चरण १:</strong> अपनी <strong>Google Sheet</strong> खोलें ➔ ऊपर मेनू में <strong>Extensions</strong> पर जाएं ➔ <strong>Apps Script</strong> खोलें।
+              </p>
+            </div>
+
+            <div className="flex items-start gap-2">
+              <span className="w-5 h-5 rounded-full bg-blue-600 text-white font-black text-[10px] flex items-center justify-center shrink-0 mt-0.5">
+                २
+              </span>
+              <p>
+                <strong>चरण २:</strong> <code>Code.gs</code> फाइल में पुराना सब कुछ मिटाकर नीचे दिया गया कोड पेस्ट करें और 💾 <strong>Save</strong> दबाएं।
+              </p>
+            </div>
+
+            <div className="flex items-start gap-2">
+              <span className="w-5 h-5 rounded-full bg-blue-600 text-white font-black text-[10px] flex items-center justify-center shrink-0 mt-0.5">
+                ३
+              </span>
+              <p>
+                <strong>चरण ३:</strong> ऊपर <strong>Deploy</strong> ➔ <strong>New deployment</strong> चुनें। (Select type: <i>Web app</i>, Execute as: <i>Me</i>, Who has access: <i>Anyone</i>)। <strong>Deploy</strong> करके मिली URL को कॉपी करें और ऊपर <strong>Configure URL</strong> बॉक्स में पेस्ट कर दें!
+              </p>
+            </div>
+          </div>
+
+          {/* Apps Script Code Box */}
+          <div className="space-y-1 pt-1">
+            <div className="flex items-center justify-between text-[10px] font-bold text-slate-400">
+              <span className="flex items-center gap-1"><Code2 size={12} className="text-emerald-400" /> Auto-Generated Google Apps Script (Code.gs):</span>
+            </div>
+            <pre className="p-3 bg-slate-950 rounded-xl text-[10px] font-mono text-emerald-400 overflow-x-auto border border-slate-800 max-h-48 scrollbar-thin">
+              {GOOGLE_APPS_SCRIPT_CODE}
+            </pre>
+          </div>
+        </div>
+      </div>
+
+      {/* CSV & PDF Reports */}
       <div className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm space-y-4">
         <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2">
           <Download size={16} className="text-blue-600" />
@@ -212,6 +361,7 @@ export default function SyncStatus({
         </div>
       </div>
 
+      {/* JSON Backup & Restore */}
       <div className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm space-y-3">
         <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2">
           <FileCode size={16} className="text-amber-600" />
@@ -235,64 +385,7 @@ export default function SyncStatus({
         </div>
       </div>
 
-      <div className="rounded-3xl border border-slate-200/90 bg-white p-4 shadow-sm space-y-3">
-        <button
-          onClick={() => setShowFormSettings(!showFormSettings)}
-          className="w-full flex items-center justify-between text-xs font-black text-slate-800 cursor-pointer"
-        >
-          <div className="flex items-center gap-2">
-            <Settings size={16} className="text-slate-600" />
-            <span>Optional Google Form Background Sync Settings</span>
-          </div>
-          <span className="text-[10px] font-bold text-blue-600">
-            {showFormSettings ? 'Hide Settings' : 'Configure'}
-          </span>
-        </button>
-
-        {showFormSettings && (
-          <form onSubmit={handleSaveGFormSettings} className="space-y-3 pt-2 border-t border-slate-100">
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                Google Form Action URL:
-              </label>
-              <input
-                type="url"
-                value={gformConfig.formActionUrl}
-                onChange={(e) => setGformConfig({ ...gformConfig, formActionUrl: e.target.value })}
-                placeholder="https://docs.google.com/forms/d/e/.../formResponse"
-                className="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-mono focus:ring-2 focus:ring-blue-500 outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                Family Live Google Sheet URL:
-              </label>
-              <input
-                type="url"
-                value={gformConfig.trusteeSheetUrl}
-                onChange={(e) => setGformConfig({ ...gformConfig, trusteeSheetUrl: e.target.value })}
-                placeholder="https://docs.google.com/spreadsheets/d/.../edit"
-                className="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-mono focus:ring-2 focus:ring-blue-500 outline-none"
-              />
-            </div>
-
-            {saveNotice && (
-              <p className="text-xs font-bold text-emerald-600 flex items-center gap-1">
-                <CheckCircle2 size={14} /> Saved Settings Successfully!
-              </p>
-            )}
-
-            <button
-              type="submit"
-              className="w-full cursor-pointer bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs py-2.5 rounded-xl transition-all"
-            >
-              Save Google Form Configuration
-            </button>
-          </form>
-        )}
-      </div>
-
+      {/* Help & Offline Guide */}
       <div className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm space-y-3">
         <div className="flex items-center gap-2 text-slate-800 font-bold text-xs border-b border-slate-100 pb-2">
           <HelpCircle size={16} className="text-blue-600" />
@@ -313,3 +406,4 @@ export default function SyncStatus({
     </div>
   );
 }
+

@@ -436,6 +436,11 @@ export function subscribeToMembers(vaultId: string, callback: (m: VaultMember[])
   });
 }
 
+import {
+  submitTransactionToWebApp,
+  submitTransactionToGForm
+} from "./gformSync";
+
 // Save Transaction (Expense or Contribution)
 export async function saveTransaction(tx: Omit<Transaction, "id" | "timestamp" | "syncStatus">): Promise<Transaction> {
   const txId = "tx-" + Date.now() + "-" + Math.random().toString(36).substring(2, 7);
@@ -452,6 +457,10 @@ export async function saveTransaction(tx: Omit<Transaction, "id" | "timestamp" |
   } catch (e) {
     console.warn("Saved transaction to offline cache:", e);
   }
+
+  // Trigger background webhook sync if Web App URL or GForm is configured
+  submitTransactionToWebApp(fullTx).catch((err) => console.warn("WebApp sync err:", err));
+  submitTransactionToGForm(fullTx).catch((err) => console.warn("GForm sync err:", err));
 
   return fullTx;
 }
