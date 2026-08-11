@@ -120,7 +120,7 @@ export default function VaultContributions({
       setShowJoinModal(false);
       onVaultSwitched();
     } else {
-      setJoinError('Invalid 6-digit Join Code. Try "884920" for Sharma Family Vault.');
+      setJoinError(lang === 'hi' ? 'अमान्य ६-अंकों का कोड! कृपया अपने परिवार से सही कोड पूछें।' : 'Invalid 6-digit Join Code. Please check with your family.');
     }
   };
 
@@ -685,7 +685,7 @@ export default function VaultContributions({
               <input
                 type="text"
                 maxLength={6}
-                placeholder="Enter 6-digit Join Code (e.g. 884920)"
+                placeholder={lang === 'hi' ? '६-अंकों का कोड दर्ज करें' : 'Enter 6-digit Join Code'}
                 value={joinCode}
                 onChange={(e) => setJoinCode(e.target.value)}
                 className="w-full p-2.5 rounded-xl border border-slate-200 bg-white font-mono text-center text-lg font-black tracking-widest focus:ring-2 focus:ring-blue-500 outline-none"

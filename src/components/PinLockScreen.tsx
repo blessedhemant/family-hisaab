@@ -47,8 +47,8 @@ export default function PinLockScreen({
     if (cleanPin.length !== 6 || !/^\d{6}$/.test(cleanPin)) {
       setErrorMsg(
         lang === 'hi'
-          ? 'कृपया सही ६-अंकों का पिन कोड दर्ज करें (उदा: 517207 या 884920)'
-          : 'Please enter a valid 6-digit Vault PIN (e.g. 517207 or 884920)'
+          ? 'कृपया सही ६-अंकों का पिन कोड दर्ज करें'
+          : 'Please enter a valid 6-digit Vault PIN'
       );
       return;
     }
@@ -102,12 +102,6 @@ export default function PinLockScreen({
     if (vault) {
       onAuthenticated(vault);
     }
-  };
-
-  const handleDemoFill = (demoPin: string) => {
-    setMode('login');
-    setPin(demoPin);
-    setErrorMsg('');
   };
 
   return (
@@ -221,29 +215,6 @@ export default function PinLockScreen({
                   placeholder="• • • • • •"
                   className="w-full py-4 text-center text-3xl font-black font-mono tracking-[0.4em] bg-slate-900 border-2 border-slate-700 rounded-2xl text-blue-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/20 outline-none transition-all placeholder:text-slate-600"
                 />
-              </div>
-            </div>
-
-            {/* Demo Quick Fill Buttons */}
-            <div className="bg-slate-900/60 p-3 rounded-2xl border border-slate-700/50 space-y-1.5 text-center">
-              <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
-                {lang === 'hi' ? 'परीक्षण के लिए डेमो पिन (Demo PINs):' : 'Quick Demo Family PINs:'}
-              </p>
-              <div className="flex items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleDemoFill('884920')}
-                  className="cursor-pointer bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 border border-blue-500/30 px-2.5 py-1 rounded-xl text-xs font-mono font-bold transition-all active:scale-95"
-                >
-                  Code: 884920
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDemoFill('517207')}
-                  className="cursor-pointer bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2.5 py-1 rounded-xl text-xs font-mono font-bold transition-all active:scale-95"
-                >
-                  Code: 517207
-                </button>
               </div>
             </div>
 
